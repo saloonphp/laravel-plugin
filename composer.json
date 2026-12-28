@@ -22,7 +22,7 @@
         "php": "^8.2",
         "illuminate/console": "^12.39.0 || ^13.0",
         "illuminate/support": "^12.39.0 || ^13.0",
-        "saloonphp/saloon": "^4.0",
+        "saloonphp/saloon": "^4.4",
         "symfony/finder": "^7.0 || ^8.0"
     },
     "require-dev": {

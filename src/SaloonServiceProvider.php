@@ -7,6 +7,7 @@ namespace Saloon\Laravel;
 use Saloon\Config;
 use Saloon\Enums\PipeOrder;
 use Saloon\Contracts\Sender;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\ServiceProvider;
 use Saloon\Laravel\Http\Faking\MockClient;
 use Saloon\Laravel\Console\Commands\MakePlugin;
@@ -61,6 +62,14 @@ class SaloonServiceProvider extends ServiceProvider
             Config::setSenderResolver(static function (): Sender {
                 /** @var Sender */
                 return new (config('saloon.default_sender'));
+            });
+
+            // Sleep through Laravel, so Sleep::fake() also covers retries and delays
+
+            Config::sleepUsing(static function (int $microseconds): void {
+                if ($microseconds > 0) {
+                    Sleep::usleep($microseconds);
+                }
             });
 
             Config::globalMiddleware()
