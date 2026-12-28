@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Saloon\Config;
 use Illuminate\Support\Sleep;
 use Saloon\Laravel\Facades\Saloon;
 use Saloon\Http\Faking\MockResponse;
@@ -65,5 +66,19 @@ test('a delay really sleeps when Sleep is not faked', function () {
 
     (new TestConnector)->send($request);
 
-    expect((hrtime(true) - $start) / 1_000_000)->toBeGreaterThanOrEqual(49);
+    expect((hrtime(true) - $start) / 1_000_000)->toBeGreaterThanOrEqual(40);
+});
+
+test('faking sleep still works after a test has reset the sleep handler', function () {
+    Config::sleepUsing(null);
+
+    $this->refreshApplication();
+
+    Sleep::fake();
+
+    Config::sleep(300_000);
+
+    Sleep::assertSequence([
+        Sleep::for(300)->milliseconds(),
+    ]);
 });

@@ -64,14 +64,6 @@ class SaloonServiceProvider extends ServiceProvider
                 return new (config('saloon.default_sender'));
             });
 
-            // Sleep through Laravel, so Sleep::fake() also covers retries and delays
-
-            Config::sleepUsing(static function (int $microseconds): void {
-                if ($microseconds > 0) {
-                    Sleep::usleep($microseconds);
-                }
-            });
-
             Config::globalMiddleware()
                 ->onRequest(new MockMiddleware, 'laravelMock')
                 ->onRequest(new NightwatchMiddleware, 'laravelNightwatch')
@@ -85,6 +77,14 @@ class SaloonServiceProvider extends ServiceProvider
 
             Saloon::$registeredDefaults = true;
         }
+
+        // Sleep through Laravel, so Sleep::fake() also covers retries and delays
+
+        Config::sleepUsing(static function (int $microseconds): void {
+            if ($microseconds > 0) {
+                Sleep::usleep($microseconds);
+            }
+        });
 
         // Destroy global mock client to prevent leaky tests
 
