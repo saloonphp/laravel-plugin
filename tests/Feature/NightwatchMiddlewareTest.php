@@ -35,17 +35,10 @@ test('nightwatch middleware checks for guzzle sender', function () {
 });
 
 test('nightwatch middleware is only registered once on the handler stack for long-lived connectors', function () {
-    if (! class_exists('Laravel\Nightwatch\Facades\Nightwatch')) {
-        require_once __DIR__ . '/../Fixtures/Middleware/NightwatchMock.php';
-    }
+    requireNightwatchMock();
 
     $connector = TestConnector::make();
     $pendingRequest = new PendingRequest($connector, new UserRequest());
-
-    $sender = $connector->sender();
-    $this->assertInstanceOf(GuzzleSender::class, $sender);
-
-    $handlerStack = $sender->getHandlerStack();
 
     $middleware = new NightwatchMiddleware();
 
@@ -53,13 +46,58 @@ test('nightwatch middleware is only registered once on the handler stack for lon
     $middleware($pendingRequest);
     $middleware($pendingRequest);
 
-    $stackProperty = (new ReflectionClass($handlerStack))->getProperty('stack');
-    $stack = $stackProperty->getValue($handlerStack);
+    // The application can terminate between requests, for example with Octane
+    $this->app->terminate();
 
-    $nightwatchCount = count(array_filter(
+    $middleware($pendingRequest);
+
+    expect(countNightwatchMiddleware($connector->sender()))->toBe(1);
+});
+
+test('nightwatch middleware is registered on a new sender that reuses the object ID of a destroyed sender', function () {
+    requireNightwatchMock();
+
+    $middleware = new NightwatchMiddleware();
+    $senderIds = [];
+
+    // PHP decides when to reuse an object ID, so we'll create senders until it does
+
+    for ($i = 0; $i < 1000; $i++) {
+        $connector = TestConnector::make();
+
+        $middleware(new PendingRequest($connector, new UserRequest()));
+
+        $senderId = spl_object_id($connector->sender());
+
+        if (isset($senderIds[$senderId])) {
+            expect(countNightwatchMiddleware($connector->sender()))->toBe(1);
+
+            return;
+        }
+
+        $senderIds[$senderId] = true;
+
+        unset($connector);
+        gc_collect_cycles();
+    }
+
+    $this->markTestSkipped('PHP did not reuse an object ID.');
+});
+
+function requireNightwatchMock(): void
+{
+    if (! class_exists('Laravel\Nightwatch\Facades\Nightwatch')) {
+        require_once __DIR__ . '/../Fixtures/Middleware/NightwatchMock.php';
+    }
+}
+
+function countNightwatchMiddleware(GuzzleSender $sender): int
+{
+    $handlerStack = $sender->getHandlerStack();
+    $stack = (new ReflectionClass($handlerStack))->getProperty('stack')->getValue($handlerStack);
+
+    return count(array_filter(
         $stack,
         static fn (array $entry): bool => ($entry[1] ?? null) === 'nightwatch'
     ));
-
-    expect($nightwatchCount)->toBe(1);
-});
+}

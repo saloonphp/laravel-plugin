@@ -81,10 +81,9 @@ class SaloonServiceProvider extends ServiceProvider
 
         BaseMockClient::destroyGlobal();
 
-        // Clear registered senders to prevent Octane memory leaks
+        // Clear start times to prevent Octane memory leaks
 
         $this->app->terminating(function () {
-            Saloon::$registeredSenders = [];
             Saloon::$telescopeStartTimes = [];
             Saloon::$pulseStartTimes = [];
         });
